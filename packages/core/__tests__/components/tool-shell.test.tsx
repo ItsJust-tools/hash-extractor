@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ToolShell, LoadingSkeleton } from '../../src/components/tool-shell/tool-shell';
 import type { ToolConfig, ToolPlugin } from '../../src/types';
 
@@ -119,9 +119,17 @@ describe('ToolShell', () => {
 
     fireEvent.click(screen.getByLabelText('Keyboard shortcuts'));
 
-    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    // The overlay is a lazy/Suspense boundary: wait until its mount effects
+    // have run (it moves focus to the close button) before sending Escape,
+    // otherwise the keydown can arrive before the document listener attaches.
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument();
+    // Await unmount instead of asserting synchronously so the close never
+    // races effect flush timing.
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument()
+    );
   });
 });
 
